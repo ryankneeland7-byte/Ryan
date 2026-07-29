@@ -54,34 +54,83 @@ export async function generateCopy(
   return text.trim();
 }
 
-// Generate a customized ad graphic for a client using OpenAI's GPT Image model.
-// Returns a public URL of the saved image.
+function saveGenerated(b64: string): string {
+  const uploadsDir = path.join(process.cwd(), "public", "uploads");
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  const filename = `ad-${newId()}.png`;
+  fs.writeFileSync(path.join(uploadsDir, filename), Buffer.from(b64, "base64"));
+  return `/uploads/${filename}`;
+}
+
+// Resolve a public URL like /uploads/x.png to the file on disk.
+function publicFile(url: string): string | null {
+  if (!url.startsWith("/")) return null;
+  const p = path.join(process.cwd(), "public", url);
+  return fs.existsSync(p) ? p : null;
+}
+
+function remakeBrief(client: Client, libraryAd: LibraryAd): string {
+  return `Rebrand this proven ad graphic for a different company. Keep the exact same layout, composition, style, and visual structure that makes this ad perform — only swap the business details:
+- Company name: ${client.name}
+${client.industry ? `- Industry: ${client.industry}` : ""}
+${client.location ? `- Location / service area: ${client.location}` : ""}
+${client.offer ? `- Offer to feature: ${client.offer}` : ""}
+${client.discounts ? `- Discount to highlight: ${client.discounts}` : ""}
+${client.pricing ? `- Pricing: ${client.pricing}` : ""}
+Replace any old company name, logo, phone number, pricing, or offer text with this company's details. Keep all text bold, readable, and correctly spelled. High contrast, suitable for Facebook/Instagram feed ads.${libraryAd.content ? `\nExtra notes about this ad: ${libraryAd.content}` : ""}`;
+}
+
+// Create the customized ad graphic for a client with OpenAI's GPT Image model.
+// If the library ad has an uploaded image, we EDIT that actual graphic (keeping
+// its proven layout, swapping in the client's details and logo). If not, we
+// generate from the written description. Returns a public URL of the saved image.
 export async function generateImage(
   client: Client,
   libraryAd: LibraryAd
 ): Promise<string> {
   const openai = new OpenAI();
 
-  const prompt = `Professional social media ad graphic for a home service business.
-Business: ${client.name}${client.industry ? ` (${client.industry})` : ""}${client.location ? `, serving ${client.location}` : ""}.
-${client.offer ? `Featured offer: ${client.offer}.` : ""}
-${client.discounts ? `Discount to highlight: ${client.discounts}.` : ""}
-Recreate the style and layout of this proven ad concept: ${libraryAd.title}. ${libraryAd.content}
-Clean modern design, bold readable headline, strong call to action, high contrast, suitable for Facebook/Instagram feed ads. Do not include any real logos.`;
+  const sourcePath = publicFile(libraryAd.imageUrl);
 
+  if (sourcePath) {
+    // Edit the real uploaded graphic. Pass the client's logo as a second
+    // image so it can be worked into the design.
+    const images = [
+      await OpenAI.toFile(fs.createReadStream(sourcePath), path.basename(sourcePath)),
+    ];
+    const logoPath = publicFile(client.logoUrl);
+    if (logoPath) {
+      images.push(
+        await OpenAI.toFile(fs.createReadStream(logoPath), path.basename(logoPath))
+      );
+    }
+
+    const result = await openai.images.edit({
+      model: "gpt-image-1",
+      image: images,
+      prompt:
+        remakeBrief(client, libraryAd) +
+        (logoPath
+          ? "\nThe second image provided is the new company's logo — place it where the original ad's logo/branding was."
+          : ""),
+      size: "1024x1024",
+      quality: "high",
+    });
+
+    const b64 = result.data?.[0]?.b64_json;
+    if (!b64) throw new Error("Image edit returned no image.");
+    return saveGenerated(b64);
+  }
+
+  // No uploaded reference — generate from the description instead.
   const result = await openai.images.generate({
     model: "gpt-image-1",
-    prompt,
+    prompt: `Professional social media ad graphic for a home service business, based on this proven concept: ${libraryAd.title}. ${remakeBrief(client, libraryAd)}`,
     size: "1024x1024",
     quality: "high",
   });
 
   const b64 = result.data?.[0]?.b64_json;
   if (!b64) throw new Error("Image generation returned no image.");
-
-  const uploadsDir = path.join(process.cwd(), "public", "uploads");
-  fs.mkdirSync(uploadsDir, { recursive: true });
-  const filename = `ad-${newId()}.png`;
-  fs.writeFileSync(path.join(uploadsDir, filename), Buffer.from(b64, "base64"));
-  return `/uploads/${filename}`;
+  return saveGenerated(b64);
 }

@@ -43,16 +43,20 @@ export default function LibraryPage() {
             <input name="performance" className="input" placeholder="e.g. $8 CPL over 3 months, strong hook" />
           </div>
           <div className="md:col-span-2">
-            <label className="label">Script / description</label>
+            <label className="label">Ad image (for graphic ads — upload the actual graphic)</label>
+            <input type="file" name="image" accept="image/*" className="input" />
+            <p className="mt-1 text-xs text-muted">
+              Upload the real proven ad. When you remake it for a client, the AI edits this exact
+              image — same layout and style, new company name, offer, and logo.
+            </p>
+          </div>
+          <div className="md:col-span-2">
+            <label className="label">Script / notes</label>
             <textarea
               name="content"
               className="input min-h-40"
-              placeholder="Paste the full ad script here. For graphic ads, describe the layout, headline, and style so the AI can recreate it."
+              placeholder="For scripts: paste the full ad script. For graphic ads: optional notes for the AI (e.g. 'keep the red banner, phone number goes bottom-right')."
             />
-          </div>
-          <div className="md:col-span-2">
-            <label className="label">Reference image (optional, for graphic ads)</label>
-            <input type="file" name="image" accept="image/*" className="input" />
           </div>
           <div className="md:col-span-2">
             <button className="btn">Add to library</button>

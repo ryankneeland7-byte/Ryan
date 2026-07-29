@@ -64,8 +64,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <div className="card">
         <h2 className="font-semibold text-cream">Generate an ad remake</h2>
         <p className="mt-1 text-sm text-muted">
-          Pick a proven ad from the library — the AI rewrites the copy with Claude and recreates the
-          graphic with GPT Image using {client.name}&apos;s offer, location, discounts, and pricing.
+          Pick a proven ad from the library — Claude rewrites the copy, and for graphic ads the AI
+          edits your uploaded graphic directly: same proven layout, with {client.name}&apos;s name,
+          offer, pricing, and logo swapped in.
         </p>
         {library.length === 0 ? (
           <p className="mt-3 text-sm text-gold">Add ads to your library first.</p>
