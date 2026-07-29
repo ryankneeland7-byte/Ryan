@@ -42,3 +42,5 @@ next-env.d.ts
 data/
 public/uploads/
 .env
+
+!.env.example
